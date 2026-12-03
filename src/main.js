@@ -6,6 +6,7 @@ const { Collector } = require('./collector');
 const { Demo } = require('./demo');
 const { PlanUsage } = require('./plan');
 const { Remote } = require('./remote');
+const { UsageHistory } = require('./history');
 
 const args = process.argv.slice(1);
 const flag = name => args.includes('--' + name);
@@ -177,6 +178,7 @@ const plan = DEMO ? null : new PlanUsage();
 const demoPlan = () => ({ status: 'ok', plan: 'max', session: { pct: 38, resetsAt: Date.now() + 83 * 60e3 }, week: { pct: 19, resetsAt: Date.now() + 40 * 3600e3 } });
 // Phone: summary over Tailscale and ntfy pushes, off unless remote.json enables it.
 let remote = null;
+let history = null;
 let lastSent = '';
 function pump() {
   if (!win) return;
@@ -357,6 +359,7 @@ ipcMain.handle('get-prefs', () => prefsView());
 ipcMain.handle('set-pref', (_e, key, value) => (applySetting(key, value) ? prefsView() : null));
 ipcMain.handle('make-shortcut', () => makeShortcuts([]));
 ipcMain.on('open-settings-folder', () => shell.openPath(app.getPath('userData')));
+ipcMain.on('open-usage-folder', () => { const d = path.join(app.getPath('userData'), 'usage'); fs.mkdirSync(d, { recursive: true }); shell.openPath(d); });
 ipcMain.on('minimize', () => win && win.minimize());
 // Moving the compact strip by hand (it has no OS drag region, so double-click stays free).
 let dragFrom = null;
@@ -447,6 +450,12 @@ app.whenReady().then(() => {
     remote = new Remote({ dir: app.getPath('userData'), log: m => console.log('[vigie]', m), idleSeconds: () => powerMonitor.getSystemIdleTime() });
     remote.start();
   }
+  // Usage history: day-by-day CSV files in the settings folder (usage/YYYY-MM.csv), kept
+  // after Claude Code deletes old transcripts. Not in demo or snapshot runs.
+  if (!DEMO && !SNAP_DIR) {
+    history = new UsageHistory(path.join(source.root, 'projects'), path.join(app.getPath('userData'), 'usage'));
+    setInterval(() => history.update(Date.now()), 2000);
+  }
   pump();
   setInterval(pump, 1000);
   // Plan usage: once a minute, so the session % stays within a minute of the usage page.
@@ -468,6 +477,10 @@ app.whenReady().then(() => {
   });
   if (SNAP_DIR) runSnapshots();
 });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (remote) remote.stop(); });
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  if (remote) remote.stop();
+  if (history && history.ready) try { history.flush(Date.now()); } catch {}
+});
 app.on('window-all-closed', () => app.quit());
 }

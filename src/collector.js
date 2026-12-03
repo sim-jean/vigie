@@ -660,7 +660,7 @@ class Collector {
   }
 }
 
-module.exports = { Collector, CFG, ROOT, buildWorkflows, rankWorkflows };
+module.exports = { Collector, CFG, ROOT, NOT_A_STAGE, buildWorkflows, rankWorkflows };
 
 // `node src/collector.js` prints one snapshot: handy to check what the widget will see.
 if (require.main === module) {

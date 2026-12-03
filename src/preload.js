@@ -24,4 +24,5 @@ contextBridge.exposeInMainWorld('vigie', {
   onPrefs: fn => ipcRenderer.on('prefs', (_e, p) => fn(p)),
   makeShortcut: () => ipcRenderer.invoke('make-shortcut'),
   openSettingsFolder: () => ipcRenderer.send('open-settings-folder'),
+  openUsageFolder: () => ipcRenderer.send('open-usage-folder'),
 });

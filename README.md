@@ -51,6 +51,15 @@ The bars icon (or `M`) shows the week so far, since the plan's last weekly reset
 
 Costs are estimated at Anthropic's API list prices (`src/prices.js`, cache reads included). On a subscription this is a yardstick, not what you pay; with an API key, it is close to what you pay.
 
+### Usage history
+
+Claude Code deletes its transcripts after a while (`cleanupPeriodDays`, 30 days by default), and with them the record of what you used. Vigie keeps that record: in the settings folder, `usage/` holds one CSV file per month (`2026-12.csv`), one row per day, project, model, origin (`session` or `agent`), pipeline, stage and agent type, with the number of responses, the tokens (input, output, cache writes, cache reads) and the cost at API list prices. Settings > "Open usage history" opens the folder.
+
+- At start, Vigie reads every transcript still on disk, so the files go back as far as they do; then it follows the new ones and rewrites the files every 5 minutes and on quit.
+- A day is rewritten from the transcripts only when they hold at least as much as the file; once they have been deleted, the file's rows for that day stay as they are.
+- The stage of a response is the slash command (or one of your commands called through `Skill`, or a Workflow) last started in its session, until another starts or the session is quiet for 45 minutes. An agent takes the stage of its session when it started; an agent started outside any stage still gets its pipeline when its definition is filed under `agents/<pipeline>/`. An empty pipeline means a plain conversation.
+- Only counts are stored, nothing of the conversations.
+
 ### Keys
 
 | Key | Does |
@@ -109,6 +118,7 @@ The state is rebuilt from disk every second, so nothing is lost when you stop or
 ```
 src/collector.js        reads ~/.claude and builds the state (plain Node, no Electron)
 src/usage.js            tokens and cost per session, day, week, model and project
+src/history.js          day-by-day usage history, kept in CSV files
 src/plan.js             plan usage from the /usage endpoint
 src/prices.js           API list prices
 src/pipelines.js        stage order from command descriptions

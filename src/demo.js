@@ -42,10 +42,10 @@ class Demo {
     for (const s of this.sessions) this.enterStage(s, s.stageAt);
     // A session that was stopped mid-run, to show what interrupted work looks like.
     this.stopped = {
-      id: 'demo-stopped', project: 'Agents', name: 'calibration-scan', title: null, cwd: '', pid: null,
+      id: 'demo-stopped', project: 'tools', name: 'lint-scan', title: null, cwd: '', pid: null,
       entrypoint: 'claude-vscode', status: 'stopped', startedAt: Date.now() - 3 * 3600e3,
       lastActivity: Date.now() - 42 * 60e3, lastTool: { name: 'Agent', at: Date.now() - 42 * 60e3 },
-      stage: { raw: 'calibration:scan', pipeline: 'calibration', step: 'scan', at: Date.now() - 50 * 60e3 },
+      stage: { raw: 'lint:scan', pipeline: 'lint', step: 'scan', at: Date.now() - 50 * 60e3 },
       stages: [],
       counts: { running: 0, done: 5, interrupted: 3, total: 8, stageRunning: 0, stageDone: 5, stageTotal: 8 },
       agents: [],
@@ -138,7 +138,7 @@ class Demo {
     }
     out.push(this.stopped);
     out.push({
-      id: 'demo-idle', project: 'Agents', name: 'agents-docs', title: null, cwd: '', pid: 2, entrypoint: 'claude-vscode',
+      id: 'demo-idle', project: 'tools', name: 'readme', title: null, cwd: '', pid: 2, entrypoint: 'claude-vscode',
       status: 'idle', startedAt: now - 2 * 3600e3, lastActivity: now - 7 * 60e3, lastTool: null, stage: null, stages: [],
       counts: { running: 0, done: 0, interrupted: 0, total: 0, stageRunning: 0, stageDone: 0, stageTotal: 0 }, agents: [],
     });
@@ -160,8 +160,8 @@ class Demo {
       workflows.push(...buildWorkflows(sess, s.stages, visible, now, catalog));
     }
     workflows.push({
-      key: 'demo-stopped:1', sessionId: 'demo-stopped', project: 'Agents', sessionName: 'calibration-scan', sessionStatus: 'stopped', cwd: '',
-      title: 'calibration', adhoc: false, state: 'interrupted', stage: 'scan', startedAt: now - 50 * 60e3, lastActivity: now - 42 * 60e3,
+      key: 'demo-stopped:1', sessionId: 'demo-stopped', project: 'tools', sessionName: 'lint-scan', sessionStatus: 'stopped', cwd: '',
+      title: 'lint', adhoc: false, state: 'interrupted', stage: 'scan', startedAt: now - 50 * 60e3, lastActivity: now - 42 * 60e3,
       stages: [{ step: 'frame', at: now - 70 * 60e3 }, { step: 'scan', at: now - 50 * 60e3, current: true }],
       counts: { running: 0, done: 5, interrupted: 3, total: 8, stageDone: 5, stageTotal: 8 }, agents: [],
     });

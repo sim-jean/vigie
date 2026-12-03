@@ -489,6 +489,10 @@
     }
     const f = el('button', 'act'); f.textContent = 'Open settings folder'; f.onclick = () => api.openSettingsFolder();
     acts.appendChild(f);
+    const h = el('button', 'act'); h.textContent = 'Open usage history';
+    h.title = 'Day-by-day usage per project, model, pipeline and agent type, one CSV per month';
+    h.onclick = () => api.openUsageFolder();
+    acts.appendChild(h);
     box.appendChild(acts);
     if (prefsMsg) { const m = el('div', 'pr-msg'); m.textContent = prefsMsg; box.appendChild(m); }
   }
