@@ -1,0 +1,20 @@
+{
+  "name": "vigie",
+  "productName": "Vigie",
+  "version": "0.1.0",
+  "description": "A small always-on-top window that shows what your Claude Code agents are doing, live.",
+  "main": "src/main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node scripts/launch.js",
+    "demo": "node scripts/launch.js --demo",
+    "peek": "node src/collector.js",
+    "phone": "node scripts/phone.js",
+    "shortcut": "node scripts/launch.js --make-shortcut",
+    "snapshots": "node scripts/launch.js --demo --snapshots shots --compact-too"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0"
+  }
+}
