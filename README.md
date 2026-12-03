@@ -2,6 +2,8 @@
 
 A small, quiet always-on-top window that shows what your [Claude Code](https://claude.com/claude-code) sessions are doing: how many workflows and agents are running, which stage each workflow is at, which ones need you, and how much of your plan the week has used.
 
+It is made for a Claude subscription (Pro or Max): the plan bar shows how much of your 5-hour and weekly limits you have used, and whether the week's pace will hold until the reset. With an API key instead of a subscription, everything else works (workflows, agents, tokens, cost at API prices), but there is no plan bar.
+
 It watches every session on the machine (VS Code, terminal, desktop app), whether the session runs a multi-stage pipeline of slash commands, a Workflow, or just a conversation that starts agents. Nothing is installed in Claude Code: no hooks, no settings changes. Vigie only reads the files Claude Code already writes.
 
 <p>
@@ -47,7 +49,7 @@ Desktop notifications warn at 80% and 95%, and when a limit resets.
 
 The bars icon (or `M`) shows the week so far, since the plan's last weekly reset, at API list prices: the total, each model's share with its tokens, how much of each model went to your own sessions and how much to the agents they started, then the projects (the top five, the rest grouped). A project is the last folder of the session's working directory.
 
-Costs are estimated at Anthropic's API list prices (`src/prices.js`, cache reads included). On a subscription this is a yardstick, not what you pay.
+Costs are estimated at Anthropic's API list prices (`src/prices.js`, cache reads included). On a subscription this is a yardstick, not what you pay; with an API key, it is close to what you pay.
 
 ### Keys
 
