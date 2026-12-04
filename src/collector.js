@@ -558,6 +558,9 @@ class Collector {
         else if (!alive || a.interrupted) state = 'interrupted';
         else if (status === 'idle' && a.meta.requestShape !== 'background' && t.interruptedAt && t.interruptedAt >= (a.startedAt || 0)) state = 'interrupted';
         else if (status === 'idle' && a.mtime && now - a.mtime > CFG.staleMinutes * 60e3) state = 'interrupted';
+        // In a busy session too: an agent silent that long while its session went on working
+        // well after it (its process lost, its end never recorded) is no longer running.
+        else if (a.mtime && now - a.mtime > CFG.staleMinutes * 60e3 && (t.lastActivity || 0) - a.mtime > CFG.staleMinutes * 60e3) state = 'interrupted';
         else state = 'running';
         const end = state === 'done' ? a.endedAt : (state === 'interrupted' ? a.mtime : null);
         agents.push({
