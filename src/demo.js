@@ -1,5 +1,5 @@
 'use strict';
-const { buildWorkflows, rankWorkflows } = require('./collector');
+const { buildWorkflows, rankWorkflows, sessionRows } = require('./collector');
 // Synthetic but realistic activity, same shape as Collector.snapshot().
 // Used by `npm run demo`, for screenshots, and to try themes when nothing is running.
 
@@ -171,9 +171,11 @@ class Demo {
       w.tokens = Math.round(w.counts.total * 61e3 + 140e3);
       delete w._agentIds;
     }
+    const ranked = rankWorkflows(workflows, now);
     return {
       now, root: '(demo)', sessions: out,
-      workflows: rankWorkflows(workflows, now),
+      workflows: ranked,
+      rows: sessionRows(ranked),
       usage,
       totals: {
         running: out.reduce((n, s) => n + s.counts.running, 0),

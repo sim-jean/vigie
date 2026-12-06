@@ -52,12 +52,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #btnTop.on svg { fill: currentColor; fill-opacity: .15; }
 
 /* ---------- hero ---------- */
-#hero { height: 134px; flex: none; display: flex; align-items: center; padding: 0 16px 6px; pointer-events: auto; }
+#hero { height: 140px; flex: none; display: flex; align-items: center; padding: 0 16px 6px; pointer-events: auto; }
 .stats { display: flex; flex-direction: column; gap: 8px; }
-.nums { display: flex; gap: 18px; }
-.stat { display: flex; align-items: baseline; gap: 6px; }
-.stat b { font-family: var(--num); font-size: 34px; font-weight: 300; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1; }
-.stat span { font-size: 11.5px; color: var(--muted); }
+/* The atoms band: one nucleus per open session, drawn on the canvas behind (field.js). */
+.atoms { width: calc(100vw - 32px); height: 42px; }
 .usage { font-size: 11px; color: var(--muted); }
 .usage b, #uCost, #uWeekCost { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 #hero.loading .usage b, #hero.loading #uCost, #hero.loading #uWeekCost { color: var(--faint); }
@@ -89,8 +87,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .f-head { width: 100%; display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 10px; }
 @media (hover: hover) and (pointer: fine) { .f-head:hover { background: var(--hover); } }
 
-/* A dot in the workflow's colour stands in for the old progress ring. */
-.mk { position: relative; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--c); transition: background .3s ease; }
+/* The row's dot says the session's state, like its nucleus: ink while it works, grey
+   otherwise, orange when it waits for you. */
+.mk { position: relative; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--faint); transition: background .3s ease; }
+.flow[data-state="live"] .mk { background: var(--fg); }
 .mk svg { display: none; }
 .flow[data-state="ended"] .mk, .flow[data-state="interrupted"] .mk { background: var(--faint); }
 .flow[data-wait="question"] .mk, .flow[data-wait="permission"] .mk { background: var(--need); animation: pulse 1s ease-in-out infinite; }
@@ -114,7 +114,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .needs { display: inline-block; white-space: nowrap; margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--need) 14%, transparent); color: var(--need); font-weight: 600; font-size: 10.5px; }
 .f-time { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.flow.just-done { background: color-mix(in srgb, var(--c) 7%, transparent); }
+.flow.just-done { background: color-mix(in srgb, var(--fg) 5%, transparent); }
 
 .f-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s var(--ease-out); }
 .flow.open .f-body { grid-template-rows: 1fr; }
@@ -134,13 +134,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    with the workflow's colour against the usual duration of its type, orange past 1.25 times. */
 @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
 .ag { position: relative; isolation: isolate; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 40px; gap: 9px; align-items: center; height: 28px; padding: 0 8px; margin: 0 -8px; border-radius: 8px; overflow: hidden; transition: --p 1s linear, background .15s ease; }
-.ag::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: color-mix(in srgb, var(--c) 14%, transparent); clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0 round 8px); transition: background .3s ease; }
+.ag::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: color-mix(in srgb, var(--fg) 7%, transparent); clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0 round 8px); transition: background .3s ease; }
 .ag.over::before { background: color-mix(in srgb, var(--need) 16%, transparent); }
 .ag::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: color-mix(in srgb, var(--ok) 16%, transparent); opacity: 0; transition: opacity 1.2s ease; }
 .ag.flash::after { opacity: 1; transition: opacity .15s ease; }
 .ag:not([data-state="running"])::before { --p: 0; transition: none; }
 .ag .st { width: 6px; height: 6px; border-radius: 50%; flex: none; }
-.ag[data-state="running"] .st { background: var(--c); }
+.ag[data-state="running"] .st { background: var(--fg); }
 .ag[data-state="interrupted"] .st { width: 7px; height: 1.5px; border-radius: 1px; background: var(--faint); }
 .ag .nm { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .2s ease; }
 .ag[data-state="done"] .nm, .ag[data-state="interrupted"] .nm { color: var(--muted); font-weight: 400; }
@@ -229,7 +229,7 @@ body.compact .plan { width: auto; flex-direction: row; align-items: center; gap:
 body.compact .pbar { width: 56px; height: 3px; margin-top: 0; }
 body.compact #pTick { top: -2px; height: 7px; }
 body.compact .pat, body.compact .pace { display: none; }
-body.compact .stat b { font-size: 22px; }
+body.compact .atoms { width: calc(100vw - 56px); height: 24px; }
 body.compact #btnExpand { display: grid; position: absolute; top: 4px; right: 4px; -webkit-app-region: no-drag; opacity: 0; }
 body.compact #shell:hover #btnExpand { opacity: 1; }
 

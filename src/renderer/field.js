@@ -15,22 +15,35 @@ class Field {
     this.layout = 'orbit';
   }
 
+  orderOf(id) {
+    if (!this.order) { this.order = new Map(); this.nextOrder = 0; }
+    if (!this.order.has(id)) this.order.set(id, this.nextOrder++);
+    return this.order.get(id);
+  }
+
+  // Room for one atom: nuclei sit in a row centred in the band, no wider apart than this.
+  spacing(G) { return Math.min(80, this.rect.w / Math.max(1, G)); }
+
   slotFor(id) {
     if (!this.slots.has(id)) this.slots.set(id, this.nextSlot++ % 5);
     return this.slots.get(id);
   }
 
   sync(state, now) {
-    const sessions = state.sessions || [];
-    // Only sessions that are doing something: when nothing runs, nothing is drawn.
-    const shown = sessions.filter(s => s.counts.running > 0 || s.status === 'busy').slice(0, 5);
+    // The sessions in the list, one nucleus each, in the order they were first seen so they do
+    // not swap places. Lit while the session works (with a glow) or has just answered (still);
+    // orange when it waits for the user; grey once stopped. Its agents are the electrons.
+    // A session that has gone quiet leaves the list, and the band, together.
+    const shown = (state.rows || []).map(r => ({ ...r, id: r.sessionId, status: r.sessionStatus }))
+      .sort((a, b) => this.orderOf(a.id) - this.orderOf(b.id)).slice(0, 8);
+    const mode = s => s.waiting && s.waiting.kind !== 'maybe' ? 'needs' : s.state === 'live' ? 'busy' : s.state === 'interrupted' || s.status === 'stopped' ? 'off' : 'on';
     this.groups = shown.map(s => ({ id: s.id, slot: this.slotFor(s.id), running: s.counts.running, status: s.status }));
 
     const seen = new Set();
     shown.forEach((s, gi) => {
       const ck = 's:' + s.id;
       seen.add(ck);
-      this.upsert(ck, { kind: 'core', gid: s.id, gi, slot: this.slotFor(s.id), state: s.status, weight: s.counts.running });
+      this.upsert(ck, { kind: 'core', gid: s.id, gi, slot: this.slotFor(s.id), state: s.status, mode: mode(s), weight: s.counts.running });
       const list = (s.agents || []).filter(a => a.state === 'running' || (a.endedAt && now - a.endedAt < 14000));
       // Oldest first, so a new agent takes the next free place instead of shuffling everyone.
       list.sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
@@ -57,7 +70,8 @@ class Field {
 
   coreCenter(gi, G, t) {
     const r = this.rect;
-    const cx = r.x + r.w * (gi + 0.5) / G;
+    const S = this.layout === 'atom' ? this.spacing(G) : r.w / G;
+    const cx = this.layout === 'atom' ? r.x + (r.w - S * G) / 2 + S * (gi + 0.5) : r.x + r.w * (gi + 0.5) / G;
     const cy = r.y + r.h * 0.5;
     return { x: cx + Math.sin(t * 0.31 + gi * 2.1) * 5, y: cy + Math.cos(t * 0.27 + gi * 1.3) * 4 };
   }
@@ -65,7 +79,8 @@ class Field {
   // Atom layout: up to three tilted orbits per nucleus, sized to the room each session has.
   atomRings(n) { return Math.max(1, Math.min(3, Math.ceil(n / 4))); }
   atomOrbit(gi, G, n, ring) {
-    const room = Math.min(this.rect.w / G, this.rect.h * 1.25);
+    // The compact strip's band is low: let orbits spread sideways rather than collapse onto the nucleus.
+    const room = Math.min(this.spacing(G), Math.max(this.rect.h * 1.25, 54));
     const R0 = 15 + Math.min(10, n * 1.2);
     const R = R0 + ring * 5;
     const s = Math.min(1, (room - 6) / (2 * (R0 + 10)));
@@ -73,7 +88,7 @@ class Field {
   }
 
   coreRadius(b, G) {
-    if (this.layout === 'atom') return b.state === 'busy' || b.weight > 0 ? 5.5 : 3.8;
+    if (this.layout === 'atom') return b.mode === 'busy' || b.mode === 'needs' ? 5.2 : b.mode === 'on' ? 4.4 : 3.4;
     const scale = Math.min(1, this.rect.w / (G * 120), this.rect.h / 150);
     const base = b.state === 'busy' || b.weight > 0 ? 17 + 3.2 * Math.sqrt(b.weight || 0) : 10;
     return Math.min(base, 34) * Math.max(scale, 0.55);
@@ -96,7 +111,9 @@ class Field {
       const a = (2 * Math.PI * k) / Math.max(1, m) + t * 0.55 * dir / (1 + o.ring * 0.25) + o.ring * 1.7;
       const ex = Math.cos(a) * o.R, ey = Math.sin(a) * o.R * 0.34;
       b.depth = Math.sin(a);   // > 0 in front of the nucleus, < 0 behind
-      let r = 2.7 * o.s;
+      // Electrons big enough to see at a glance, even a single one.
+      // A floor, so the compact strip's low band does not shrink them out of sight.
+      let r = Math.max(3.6, 3.8 * o.s);
       if (b.state === 'done') r *= 0.8;
       return { x: c.x + ex * Math.cos(o.tilt) - ey * Math.sin(o.tilt), y: c.y + ex * Math.sin(o.tilt) + ey * Math.cos(o.tilt), r };
     }

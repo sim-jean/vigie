@@ -174,7 +174,8 @@ function createWindow() {
 
 // ---------- state pump ----------
 const source = DEMO ? new Demo() : new Collector();
-const plan = DEMO ? null : new PlanUsage();
+// Plan usage, its last values kept in the settings folder. Created once the app is ready.
+let plan = null;
 const demoPlan = () => ({ status: 'ok', plan: 'max', session: { pct: 38, resetsAt: Date.now() + 83 * 60e3 }, week: { pct: 19, resetsAt: Date.now() + 40 * 3600e3 } });
 // Phone: summary over Tailscale and ntfy pushes, off unless remote.json enables it.
 let remote = null;
@@ -185,7 +186,7 @@ function pump() {
   let state;
   try { state = source.snapshot(); } catch (e) { state = { now: Date.now(), error: String(e && e.message || e), sessions: [], totals: { running: 0, busy: 0, live: 0 } }; }
   state.demo = DEMO;
-  state.plan = plan ? plan.snapshot() : demoPlan();
+  state.plan = DEMO ? demoPlan() : plan ? plan.snapshot() : { status: 'pending' };
   state.prefs = { plan: settings.plan };
   if (remote) remote.update(state);
   notifyFinished(state);
@@ -459,13 +460,17 @@ app.whenReady().then(() => {
   pump();
   setInterval(pump, 1000);
   // Plan usage: once a minute, so the session % stays within a minute of the usage page.
-  if (plan) {
-    const tick = () => plan.refresh().then(() => {
-      // The week Vigie counts in is the plan's: from its last weekly reset.
-      const w = plan.value && plan.value.week;
-      if (w && w.resetsAt && source.usage) source.usage.weekStart = w.resetsAt - 7 * 24 * 3600e3;
-      checkPlan();
-    });
+  // Snapshots show the last known values and do not ask the endpoint.
+  if (!DEMO) plan = new PlanUsage(undefined, path.join(app.getPath('userData'), 'plan.json'));
+  // The week Vigie counts in is the plan's: from its last weekly reset (known from the cache
+  // until the first check answers).
+  const weekFromPlan = () => {
+    const w = plan && plan.value && plan.value.week;
+    if (w && w.resetsAt && source.usage) source.usage.weekStart = w.resetsAt - 7 * 24 * 3600e3;
+  };
+  weekFromPlan();
+  if (plan && !SNAP_DIR) {
+    const tick = () => plan.refresh().then(() => { weekFromPlan(); checkPlan(); });
     tick();
     setInterval(tick, 60e3);
   }

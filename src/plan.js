@@ -38,7 +38,12 @@ function getJson(url, token) {
       let body = '';
       res.on('data', d => (body += d));
       res.on('end', () => {
-        if (res.statusCode !== 200) return reject(new Error('HTTP ' + res.statusCode));
+        if (res.statusCode !== 200) {
+          const e = new Error('HTTP ' + res.statusCode);
+          e.status = res.statusCode;
+          e.retryAfter = Number(res.headers['retry-after']) || null;   // seconds, when the server says
+          return reject(e);
+        }
         try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
       });
     });
@@ -50,16 +55,34 @@ function getJson(url, token) {
 
 const win = w => (w && typeof w.utilization === 'number' ? { pct: w.utilization, resetsAt: Date.parse(w.resets_at) || null } : null);
 
+// The last values are kept on disk (cacheFile), so the bar shows at once after a restart and
+// stays through a failed check, with the time it was last checked. When the endpoint says
+// "too many requests" (429), Vigie waits as long as it is told (else 5 minutes, doubling up to
+// 30) before asking again.
 class PlanUsage {
-  constructor(root = path.join(os.homedir(), '.claude')) {
+  constructor(root = path.join(os.homedir(), '.claude'), cacheFile = null) {
     this.root = root;
+    this.cacheFile = cacheFile;
     this.value = null;   // { session, week, plan, at }
     this.status = 'pending';
     this.busy = false;
+    this.waitUntil = 0;
+    this.backoff = 0;
+    if (cacheFile) {
+      try {
+        const v = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+        if (v && v.at) { this.value = v; this.status = 'cached'; }
+      } catch {}
+    }
+  }
+
+  save() {
+    if (!this.cacheFile || !this.value) return;
+    try { fs.writeFileSync(this.cacheFile, JSON.stringify(this.value)); } catch {}
   }
 
   async refresh() {
-    if (this.busy) return;
+    if (this.busy || Date.now() < this.waitUntil) return;
     this.busy = true;
     try {
       const cred = await readCredentials(this.root);
@@ -68,8 +91,15 @@ class PlanUsage {
       const j = await getJson(ENDPOINT, cred.accessToken);
       this.value = { session: win(j.five_hour), week: win(j.seven_day), plan: cred.subscriptionType || null, at: Date.now() };
       this.status = 'ok';
+      this.backoff = 0;
+      this.save();
     } catch (e) {
       this.status = 'error: ' + (e && e.message || e);
+      if (e && e.status === 429) {
+        this.backoff = Math.min(30 * 60e3, this.backoff ? this.backoff * 2 : 5 * 60e3);
+        this.waitUntil = Date.now() + (e.retryAfter ? e.retryAfter * 1000 : this.backoff);
+        this.status = 'rate-limited, next check ' + new Date(this.waitUntil).toTimeString().slice(0, 5);
+      }
     } finally {
       this.busy = false;
     }

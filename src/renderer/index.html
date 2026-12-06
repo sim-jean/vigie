@@ -22,10 +22,7 @@
 
   <section id="hero">
     <div class="stats">
-      <div class="nums">
-        <span class="stat"><b id="nFlows">0</b><span id="lFlows">workflows</span></span>
-        <span class="stat"><b id="nAgents">0</b><span id="lAgents">agents</span></span>
-      </div>
+      <div class="atoms" id="atoms"></div>
       <div class="plan" id="plan" style="display:none">
         <div class="pbar"><i id="pFill"></i><i id="pProj"></i><i id="pTick"></i></div>
         <div class="prow"><span class="ptxt"><span id="pLabel">Session</span> <b id="pSession">-</b><span id="pReset"></span></span><span id="pAt" class="pat"></span></div>
@@ -37,11 +34,8 @@
   </section>
 
   <main id="scroll">
-    <section id="flows">
-      <div class="grp" id="gFlows"><div class="g-lbl">Workflows</div><div class="g-list"></div></div>
-      <div class="grp" id="gConvs"><div class="g-lbl">Conversations</div><div class="g-list"></div></div>
-    </section>
-    <div id="empty" class="empty">No workflow running.<br><span>They appear here as soon as a Claude session starts one.</span></div>
+    <section id="flows"><div class="g-list"></div></section>
+    <div id="empty" class="empty">No session open.<br><span>Each Claude Code session appears here as soon as it starts.</span></div>
   </main>
   <main id="prefs"></main>
   <main id="models"></main>

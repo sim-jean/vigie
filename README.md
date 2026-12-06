@@ -1,6 +1,6 @@
 # Vigie
 
-A small, quiet always-on-top window that shows what your [Claude Code](https://claude.com/claude-code) sessions are doing: how many workflows and agents are running, which stage each workflow is at, which ones need you, and how much of your plan the week has used.
+A small, quiet always-on-top window that shows what your [Claude Code](https://claude.com/claude-code) sessions are doing: which ones are working, how many agents they run, which pipeline stage they are at, which ones need you, and how much of your plan the week has used.
 
 It is made for a Claude subscription (Pro or Max): the plan bar shows how much of your 5-hour and weekly limits you have used, and whether the week's pace will hold until the reset. With an API key instead of a subscription, everything else works (workflows, agents, tokens, cost at API prices), but there is no plan bar.
 
@@ -30,12 +30,12 @@ npm run shortcut   # Windows: a Vigie shortcut on the Desktop and in the Start m
 
 ## What it shows
 
-- **Top**: active workflows, running agents, and the plan bar. Each active session is drawn as an atom, its agents orbiting it.
-- **Workflows**: click one to unfold it: its stages (current one marked), its agents, how long each has run. Running workflows open by default; your choice is remembered. A running agent's row fills against the usual duration of agents of its type in that workflow, and turns orange when it runs well past it.
-- **Stage counter**: a pipeline workflow shows `stage 2/6`. The count comes from stage numbers in the command descriptions (`Stage 3`, `Stage A2b`), or from an orchestrator's `chains:` list in its frontmatter.
+- **Top**: one nucleus per session in the list, its running agents orbiting it as electrons. No numbers: a session at work is drawn in ink (white in dark mode, black in light) and glows; one that has just answered is in ink, still; one that waits for you is orange, the only colour; a stopped one is grey. A session that has gone quiet leaves the list and the band together. Below, the plan bar.
+- **Sessions**: one row per Claude Code session, with the pipeline it runs and its stage, if any. Click a row to unfold it: the stages so far (current one marked), its agents, how long each has run. Working sessions open by default; your choice is remembered. A running agent's row fills against the usual duration of agents of its type in that session, and turns orange when it runs well past it.
+- **Stage counter**: a session running a pipeline shows `stage 2/6`. The count comes from stage numbers in the command descriptions (`Stage 3`, `Stage A2b`), or from an orchestrator's `chains:` list in its frontmatter.
 - **Needs you** (orange, with a notification): Claude asked a question or wants a plan approved, or a quick tool call has been held for more than 8 s, which means a permission prompt. A shell command running for more than 25 s shows "Waiting on a command" without alarm. Clicking the badge opens the waiting session (VS Code).
-- **Your turn**: the workflow ended and its session is idle, waiting for your next message.
-- Finished workflows leave the list after 10 minutes, stopped ones after 30. A stopped workflow offers "Copy resume command".
+- **Your turn**: the session finished its work and waits for your next message.
+- A session leaves the list 10 minutes after its work ended, or 30 minutes after it was stopped. A stopped session offers "Copy resume command".
 
 ### Plan bar and weekly pace
 
@@ -44,6 +44,8 @@ The bar shows your plan usage, as `/usage` reports it: the 5-hour session when t
 On the week, it also shows the pace: a hatched stretch up to where the week would end if usage went on as it has since the last reset, and a tick where an even pace would be now. To the right, that projection (`at this pace ≈ 80%`); once it passes 100%, the time the limit would be reached, in orange. The projection waits for the first 12 hours of the week, when it would swing too much. The line below gives the even pace now and the room left per day until the reset.
 
 Desktop notifications warn at 80% and 95%, and when a limit resets.
+
+The last values are kept in the settings folder (`plan.json`), so the bar shows at once after a restart and stays through a failed check; values more than 5 minutes old say how old they are. When the endpoint answers "too many requests", Vigie waits as long as it is told (else 5 minutes, doubling up to 30) before asking again.
 
 ### Usage by model and project
 

@@ -14,7 +14,7 @@
   // Fold state per workflow, remembered. Unset = automatic: open while it runs.
   const folds = (() => { try { return JSON.parse(localStorage.getItem('folds') || '{}'); } catch { return {}; } })();
   const saveFolds = () => { try { localStorage.setItem('folds', JSON.stringify(folds)); } catch {} };
-  const justDone = new Map(); // workflow key -> time it finished
+  const justDone = new Map(); // session id -> time one of its workflows finished
 
   // ---------- light / dark follows the system ----------
   const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -58,22 +58,18 @@
   function resize() {
     if (!inst) return;
     inst.resize(innerWidth, innerHeight, devicePixelRatio || 1);
-    const h = $('hero').getBoundingClientRect();
-    const left = 0.66;
-    // The atoms sit beside the two big numbers; the plan bar and its lines below take the full width.
-    const nb = compact ? null : document.querySelector('.nums').getBoundingClientRect();
-    const bottom = nb && nb.height ? nb.bottom + 4 : h.bottom - 4;
-    field.rect = { x: h.left + h.width * left, y: h.top + 4, w: h.width * (1 - left) - 12, h: bottom - h.top - 4 };
+    // The atoms live in their band at the top of the hero, one nucleus per open session.
+    const a = $('atoms').getBoundingClientRect();
+    field.rect = { x: a.left, y: a.top, w: a.width, h: a.height };
   }
   addEventListener('resize', resize);
-  // The numbers move when the plan bar or its lines appear: follow them.
+  // The band moves when the plan bar or its lines appear: follow it.
   new ResizeObserver(() => resize()).observe(document.querySelector('.stats'));
 
-  // ---------- workflows ----------
+  // ---------- sessions ----------
+  // One row per session (one Claude Code window): the pipeline it runs if any, its state,
+  // and all its agents.
   const nodes = new Map();
-  // Two groups: pipeline runs, and the conversations themselves (a session's own turns and the
-  // agents it started outside any pipeline). A session running a pipeline can appear in both.
-  const groups = { flows: $('gFlows'), convs: $('gConvs') };
   const RING = 2 * Math.PI * 7;
 
   function makeFlow() {
@@ -123,27 +119,24 @@
     n.w = w; n.key = w.key;
     const done = w.state === 'ended';
     n.dataset.state = w.state;
-    n.style.setProperty('--c', color(field.slotFor(w.sessionId)));
     n.classList.toggle('open', folds[w.key] != null ? !!folds[w.key] : w.state === 'live');
     const jd = justDone.get(w.key);
     n.classList.toggle('just-done', !!jd && now() - jd < 15000);
 
     setText(n.q('.f-title b'), w.title);
-    // Current stage: the one the counter refers to when there is a counter.
-    const stageName = w.progress && w.progress.step ? w.progress.step : w.stage;
-    setText(n.q('.f-stage'), !w.adhoc && stageName && stageName !== w.title ? stageName : '');
+    // The pipeline the session runs, at its current stage (the one the counter refers to).
+    const pl = w.pipeline;
+    const stageName = pl ? (pl.progress && pl.progress.step ? pl.progress.step : pl.stage) : null;
+    // The pipeline's name is left out when the session is already named after it.
+    const plName = pl && pl.title !== w.title ? pl.title : '';
+    const st = pl && stageName && stageName !== pl.title ? stageName : '';
+    setText(n.q('.f-stage'), [plName, st].filter(Boolean).join(' › '));
     const sub = [];
-    if (w.tokens) sub.push(tok(w.tokens) + ' tokens');
-    sub.push(w.project);
-    // A conversation that is running a pipeline says which one, so the two rows read as one session.
-    if (w.adhoc) {
-      const runs = [...new Set((state.workflows || []).filter(x => !x.adhoc && x.sessionId === w.sessionId && x.state === 'live').map(x => x.title))];
-      if (runs.length) sub.push('runs ' + runs.join(', '));
-    }
+    if (w.tokensToday) sub.push(tok(w.tokensToday) + ' tokens today');
+    if (w.project && w.project !== w.title) sub.push(w.project);
     setText(n.q('.f-sub'), sub.join(' · '));
     n.q('.f-head').title = `Session ${w.sessionName || w.sessionId}${w.cwd ? '\n' + w.cwd : ''}` +
-      `\nThis workflow: ${tok(w.tokens || 0)} tokens (its agents, plus the session while it ran)` +
-      `\nThis session today: ${tok(w.tokensToday || 0)} tokens`;
+      `\nToday: ${tok(w.tokensToday || 0)} tokens`;
 
     const c = w.counts;
     // The ring is the stage's agents: finished out of started. Full once the workflow is over.
@@ -167,16 +160,17 @@
     if (wt) badge.title = `${wt.agent ? wt.agent + ': ' : ''}${wt.tool} since ${dur(now() - wt.since)}${canFocus ? '\nClick to open the session' : ''}`; else badge.removeAttribute('title');
 
     const bits = [];
-    if (w.progress && w.progress.total > 1) bits.push(`stage ${w.progress.index}/${w.progress.total}`);
-    if (c.stageTotal && w.state === 'live') bits.push(`${c.stageDone}/${c.stageTotal} agents`);
+    if (pl && pl.progress && pl.progress.total > 1) bits.push(`stage ${pl.progress.index}/${pl.progress.total}`);
+    if (pl && pl.state === 'live' && c.stageTotal) bits.push(`${c.stageDone}/${c.stageTotal} agents`);
     bits.push(w.state === 'live' ? dur(now() - (w.startedAt || now())) : dur(now() - (w.lastActivity || now())) + ' ago');
     setText(n.q('.f-time'), bits.join(' · '));
 
     // Where it is: the stages so far, the current one marked.
     const track = n.q('.track');
-    const sig = w.stages.map(s => s.step).join('|') + (done ? '|done' : '');
+    const stages = pl ? pl.stages : [];
+    const sig = stages.map(s => s.step).join('|') + (done ? '|done' : '');
     if (track.dataset.sig !== sig) {
-      track.innerHTML = w.stages.length < 2 ? '' : w.stages.map(s => {
+      track.innerHTML = stages.length < 2 ? '' : stages.map(s => {
         const cur = s.current && !done;
         return `<span class="stp${cur ? ' cur' : ''}${!cur ? ' past' : ''}"><i></i>${s.step}</span>`;
       }).join('<span class="sep"></span>');
@@ -231,31 +225,23 @@
   }
 
   function render() {
-    const wf = state.workflows || [];
+    const rows = state.rows || [];
     const keep = new Set();
-    for (const [g, list] of [['flows', wf.filter(w => !w.adhoc)], ['convs', wf.filter(w => w.adhoc)]]) {
-      const box = groups[g].querySelector('.g-list');
-      list.forEach((w, i) => {
-        keep.add(w.key);
-        let n = nodes.get(w.key);
-        if (!n) { n = makeFlow(); nodes.set(w.key, n); }
-        updateFlow(n, w);
-        if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
-      });
-      groups[g].style.display = list.length ? '' : 'none';
-    }
+    const box = $('flows').querySelector('.g-list');
+    rows.forEach((w, i) => {
+      keep.add(w.key);
+      let n = nodes.get(w.key);
+      if (!n) { n = makeFlow(); nodes.set(w.key, n); }
+      updateFlow(n, w);
+      if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
+    });
     for (const [k, n] of nodes) if (!keep.has(k)) { n.remove(); nodes.delete(k); }
-    $('empty').style.display = wf.length ? 'none' : '';
+    $('empty').style.display = rows.length ? 'none' : '';
     if (state.error) $('empty').firstChild.textContent = 'Error: ' + state.error;
 
-    const need = wf.filter(w => w.waiting && w.waiting.kind !== 'maybe').length;
+    const need = rows.filter(w => w.waiting && w.waiting.kind !== 'maybe').length;
     setText($('needs'), need ? `${need} need${need > 1 ? '' : 's'} you` : '');
     $('needs').style.display = need ? '' : 'none';
-    // The headline counts pipeline runs only; conversations have their own group below.
-    const live = wf.filter(w => w.state === 'live' && !w.adhoc).length;
-    const agents = (state.totals || {}).running || 0;
-    setText($('nFlows'), live); setText($('lFlows'), live === 1 ? 'workflow' : 'workflows');
-    setText($('nAgents'), agents); setText($('lAgents'), agents === 1 ? 'agent' : 'agents');
     const u = state.usage;
     setText($('uToday'), u ? tok(u.today.tok) : '-');
     // What today's work would cost at API rates (cache reads included): an estimate, not a bill.
@@ -282,7 +268,9 @@
       setText($('pLabel'), bar.label);
       setText($('pSession'), pct + '%');
       const at = bar.w.resetsAt ? new Date(bar.w.resetsAt) : null;
-      setText($('pReset'), at ? ` · resets ${at.toLocaleString([], bar.when)}` : '');
+      // Values older than 5 minutes (a failed or refused check) say how old they are.
+      const stale = p.at && now() - p.at > 5 * 60e3 ? ` · as of ${dur(now() - p.at)} ago` : '';
+      setText($('pReset'), (at ? ` · resets ${at.toLocaleString([], bar.when)}` : '') + stale);
       $('pFill').style.width = Math.min(100, pct) + '%';
       $('plan').classList.toggle('high', pct >= 80);
       $('plan').title = `Plan usage${p.plan ? ' (' + p.plan + ')' : ''}, checked ${p.at ? dur(now() - p.at) + ' ago' : ''}${p.status !== 'ok' ? '\n' + p.status : ''}`;
@@ -517,7 +505,8 @@
     field.sync(s, s.now);
     render();
   });
-  api.onFinished(key => { justDone.set(key, now()); render(); });
+  // A finished workflow lights up its session's row for a moment.
+  api.onFinished(key => { justDone.set(String(key).split(':')[0], now()); render(); });
   api.onForceCompact(on => setCompact(on, false));
   api.onForceTheme(() => {});
   setInterval(render, 1000);

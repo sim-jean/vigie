@@ -426,6 +426,7 @@ function buildWorkflows(session, stages, agents, now, catalog) {
       project: session.project,
       sessionName: session.title || session.name || '',
       sessionStatus: session.status,
+      lastPromptAt: session.lastPromptAt || null,
       entrypoint: session.entrypoint || null,
       cwd: session.cwd,
       _agentIds: ag.map(a => a.id),
@@ -468,6 +469,53 @@ function rankWorkflows(list, now) {
     .filter(w => !(w.adhoc && w.counts.total === 0 && !w.waiting && w.state !== 'live' && !w.yourTurn))
     .sort((a, b) => rank(a) - rank(b) || (b.lastActivity || 0) - (a.lastActivity || 0))
     .slice(0, 24);
+}
+
+// One row per session: what the window lists. A session's pipeline run and its own
+// conversation are one thing to the user (one window), so the workflows on screen are merged
+// by session: the pipeline it runs (the live one, else the latest), every agent, one state.
+function sessionRows(ranked) {
+  const by = new Map();
+  for (const w of ranked) { let l = by.get(w.sessionId); if (!l) by.set(w.sessionId, (l = [])); l.push(w); }
+  const rows = [];
+  for (const list of by.values()) {
+    const first = list[0];
+    const pipes = list.filter(w => !w.adhoc);
+    const pipe = pipes.find(w => w.state === 'live') || pipes[0] || null;
+    const seen = new Set(), agents = [];
+    for (const w of list) for (const a of w.agents) if (!seen.has(a.id)) { seen.add(a.id); agents.push(a); }
+    agents.sort((x, y) => (y.state === 'running') - (x.state === 'running') || (y.startedAt || 0) - (x.startedAt || 0));
+    const live = list.some(w => w.state === 'live');
+    const waiting = (list.find(w => w.waiting) || {}).waiting || null;
+    const conv = list.find(w => w.adhoc);
+    const sum = k => list.reduce((n, w) => n + (w.counts[k] || 0), 0);
+    rows.push({
+      key: first.sessionId,
+      sessionId: first.sessionId,
+      // The session's own name when it has one, else the project.
+      title: (conv && conv.title !== 'Conversation' && conv.title) || first.sessionName || first.project,
+      project: first.project,
+      sessionName: first.sessionName,
+      sessionStatus: first.sessionStatus,
+      entrypoint: first.entrypoint,
+      cwd: first.cwd,
+      waiting,
+      yourTurn: !live && !waiting && list.some(w => w.yourTurn),
+      state: live ? 'live' : list.some(w => w.state === 'interrupted') ? 'interrupted' : 'ended',
+      pipeline: pipe ? { title: pipe.title, stage: pipe.stage, progress: pipe.progress, stages: pipe.stages, state: pipe.state } : null,
+      tokensToday: first.tokensToday || 0,
+      // While it works: since your last message, or since the current stage began if later;
+      // not since the first agent of the day.
+      startedAt: live ? Math.max(first.lastPromptAt || 0, ...list.filter(w => !w.adhoc && w.state === 'live')
+        .map(w => ((w.stages || []).find(st => st.current) || {}).at || w.startedAt || 0)) || first.startedAt
+        : Math.min(...list.map(w => w.startedAt || Infinity)),
+      lastActivity: Math.max(...list.map(w => w.lastActivity || 0)),
+      counts: { running: sum('running'), done: sum('done'), interrupted: sum('interrupted'), total: sum('total'),
+        stageDone: pipe ? pipe.counts.stageDone : 0, stageTotal: pipe ? pipe.counts.stageTotal : 0 },
+      agents: agents.slice(0, 40),
+    });
+  }
+  return rows;
 }
 
 // ---------- the collector ----------
@@ -648,11 +696,13 @@ class Collector {
       w.tokens = this.usage.workflowTokens(w.sessionId, w._agentIds, (w.startedAt || now) - 5000, end);
       delete w._agentIds;
     }
+    const ranked = rankWorkflows(workflows, now);
     return {
       now,
       root: this.root,
       sessions,
-      workflows: rankWorkflows(workflows, now),
+      workflows: ranked,
+      rows: sessionRows(ranked),
       usage,
       totals: {
         running: sessions.reduce((n, s) => n + s.counts.running, 0),
@@ -663,7 +713,7 @@ class Collector {
   }
 }
 
-module.exports = { Collector, CFG, ROOT, NOT_A_STAGE, buildWorkflows, rankWorkflows };
+module.exports = { Collector, CFG, ROOT, NOT_A_STAGE, buildWorkflows, rankWorkflows, sessionRows };
 
 // `node src/collector.js` prints one snapshot: handy to check what the widget will see.
 if (require.main === module) {
