@@ -81,7 +81,7 @@ function summarize(state) {
       today: Math.round(((state.usage.today && state.usage.today.usd) || 0) * 100) / 100,
       week: Math.round((state.usage.week.usd || 0) * 100) / 100,   // since the plan's weekly reset (calendar week until known)
     } : null,
-    plan: p.session || p.week ? { session: p.session || null, week: p.week || null } : null,
+    plan: p.session || p.week ? { session: p.session || null, week: p.week || null, models: state.prefs && state.prefs.modelLimits === false ? [] : p.models || [] } : null,
     workflows: flows,
   };
 }
@@ -97,7 +97,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 h1{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px;display:flex;justify-content:space-between}
 html,body{overflow-x:hidden}.top{display:flex;gap:8px;margin-bottom:12px}.k{flex:1 1 0;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
 .k b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.k span{font-size:12px;color:var(--mute)}
-.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--fg)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--fg)}.bar.m{height:2px;margin-top:4px}.bar.m i{background:#9b2218}
 .f{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;border-left:4px solid var(--off)}
 .f.live{border-left-color:var(--live)}.f.needs-you{border-left-color:var(--need)}.f.your-turn{border-left-color:var(--turn)}
 .f{min-width:0;overflow:hidden}.t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s{color:var(--mute);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
@@ -116,7 +116,7 @@ const label={'needs-you':'Needs you','live':'Running','your-turn':'Your turn','e
 let last=0;
 function draw(d){last=d.at;const p=d.plan&&d.plan.session;
 let h='<div class="top"><div class="k"><b>'+d.counts.live+'</b><span>active</span></div><div class="k"><b>'+d.counts.agents+'</b><span>agents</span></div>'
-+'<div class="k"><b>'+(p?Math.round(p.pct)+'%':fmt(d.tokensToday))+'</b><span>'+(p?'session':'tokens')+'</span>'+(p?'<div class="bar"><i style="width:'+Math.min(100,p.pct)+'%"></i></div>':'')+'</div></div>';
++'<div class="k"><b>'+(p?Math.round(p.pct)+'%':fmt(d.tokensToday))+'</b><span>'+(p?'session':'tokens')+'</span>'+(p?'<div class="bar"><i style="width:'+Math.min(100,p.pct)+'%"></i></div>':'')+((d.plan&&d.plan.models)||[]).map(m=>'<div class="bar m"><i style="width:'+Math.min(100,m.pct)+'%"></i></div>').join('')+'</div></div>';
 if(d.usd)h+='<div class="cost">'+usd(d.usd.week)+' <span>this week ·'+usd(d.usd.today)+' today · at API prices, not your plan</span></div>';
 if(!d.workflows.length)h+='<div class="empty">Nothing running</div>';
 for(const w of d.workflows){const bits=[];if(w.stage)bits.push(esc(w.stage));if(w.progress)bits.push('stage '+w.progress);

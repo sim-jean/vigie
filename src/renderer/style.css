@@ -15,14 +15,14 @@
   --bg: #fbfbfc;
   --fg: #111114; --muted: #6a6b73; --faint: #a3a4ab;
   --line: rgba(17, 17, 20, 0.06); --track: #ececef; --hover: #f3f3f5; --chip: #f1f1f3;
-  --edge: rgba(0, 0, 0, 0.07); --ok: #16a34a; --need: #e5600a;
+  --edge: rgba(0, 0, 0, 0.07); --ok: #16a34a; --need: #e5600a; --model-limit: #8c1c13;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 body.dark {
   --bg: #131316;
   --fg: #f0f0f3; --muted: #93949c; --faint: #5e5f66;
   --line: rgba(255, 255, 255, 0.06); --track: #232327; --hover: #1b1b1f; --chip: #1e1e22;
-  --edge: rgba(255, 255, 255, 0.07); --ok: #3ecf8e; --need: #ff9a3d;
+  --edge: rgba(255, 255, 255, 0.07); --ok: #3ecf8e; --need: #ff9a3d; --model-limit: #a8281d;
 }
 
 * { box-sizing: border-box; }
@@ -70,6 +70,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .plan.high #pFill { background: var(--need); }
 .plan.high #pProj { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--need) 45%, transparent) 0 3px, color-mix(in srgb, var(--need) 14%, transparent) 3px 6px); }
 .plan.high .ptxt b { color: var(--need); }
+/* Under the bar, one thin dark red line per model that has a weekly limit of its own. */
+.pbars { display: flex; flex-direction: column; gap: 4px; width: 100%; flex: none; }
+.pmodels { display: flex; flex-direction: column; gap: 2px; }
+.pmodels:empty { display: none; }
+.pm { position: relative; height: 2px; border-radius: 1px; background: var(--track); }
+.pm i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 1px; background: var(--model-limit); transition: width .9s var(--ease-out); }
+.pm.high i { background: var(--need); }
 .prow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
 .pat:empty, .pace:empty { display: none; }
 .pat.out, .pat.out b { color: var(--need); }
@@ -226,6 +233,7 @@ body.compact #hero { height: 100%; padding-bottom: 0; pointer-events: auto; curs
 body.compact .stats { gap: 3px; }
 body.compact .usage { display: none; }
 body.compact .plan { width: auto; flex-direction: row; align-items: center; gap: 9px; }
+body.compact .pbars { width: 56px; gap: 3px; }
 body.compact .pbar { width: 56px; height: 3px; margin-top: 0; }
 body.compact #pTick { top: -2px; height: 7px; }
 body.compact .pat, body.compact .pace { display: none; }

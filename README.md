@@ -43,6 +43,8 @@ The bar shows your plan usage, as `/usage` reports it: the 5-hour session when t
 
 On the week, it also shows the pace: a hatched stretch up to where the week would end if usage went on as it has since the last reset, and a tick where an even pace would be now. To the right, that projection (`at this pace ≈ 80%`); once it passes 100%, the time the limit would be reached, in orange. The projection waits for the first 12 hours of the week, when it would swing too much. The line below gives the even pace now and the room left per day until the reset.
 
+When a model has a weekly limit of its own, a thin dark red line under the bar shows how much of it is used (hover for the model and the figure). The `Model limits` setting hides it.
+
 Desktop notifications warn at 80% and 95%, and when a limit resets.
 
 The last values are kept in the settings folder (`plan.json`), so the bar shows at once after a restart and stays through a failed check; values more than 5 minutes old say how old they are. When the endpoint answers "too many requests", Vigie waits as long as it is told (else 5 minutes, doubling up to 30) before asking again.
@@ -77,9 +79,9 @@ Light or dark follows the system. The window remembers its position, size and mo
 
 ## Settings
 
-The gear in the title bar (or `,`) opens the settings: which plan limit the bar shows (`Auto` or `Weekly only`), keep on top, start at login, and which desktop notifications to show. They are saved in `settings.json` in the app's settings folder, which the panel opens.
+The gear in the title bar (or `,`) opens the settings: which plan limit the bar shows (`Auto` or `Weekly only`), whether a model's own limit is shown, keep on top, start at login, and which desktop notifications to show. They are saved in `settings.json` in the app's settings folder, which the panel opens.
 
-Any of them can also be given at launch, for that launch only: `--set key=value`, repeatable, with the keys `plan` (`auto`, `weekly`), `onTop`, `compact`, `startAtLogin`, `notifyDone`, `notifyNeeds`, `planAlerts` (`true`, `false`). For example `npm start -- --set plan=weekly`. A shortcut can carry them: `npm run shortcut -- --set plan=weekly`.
+Any of them can also be given at launch, for that launch only: `--set key=value`, repeatable, with the keys `plan` (`auto`, `weekly`), `modelLimits`, `onTop`, `compact`, `startAtLogin`, `notifyDone`, `notifyNeeds`, `planAlerts` (`true`, `false`). For example `npm start -- --set plan=weekly`. A shortcut can carry them: `npm run shortcut -- --set plan=weekly`.
 
 ## Privacy
 

@@ -55,6 +55,15 @@ function getJson(url, token) {
 
 const win = w => (w && typeof w.utilization === 'number' ? { pct: w.utilization, resetsAt: Date.parse(w.resets_at) || null } : null);
 
+// Weekly limits of their own that some models have, under the name the endpoint gives them.
+const models = j => (Array.isArray(j.limits) ? j.limits : [])
+  .filter(l => l && l.scope && l.scope.model && l.scope.model.display_name && typeof l.percent === 'number')
+  .map(l => ({
+    name: String(l.scope.model.display_name),
+    pct: typeof l.percent_precise === 'number' ? l.percent_precise : l.percent,
+    resetsAt: Date.parse(l.resets_at) || null,
+  }));
+
 // The last values are kept on disk (cacheFile), so the bar shows at once after a restart and
 // stays through a failed check, with the time it was last checked. When the endpoint says
 // "too many requests" (429), Vigie waits as long as it is told (else 5 minutes, doubling up to
@@ -63,7 +72,7 @@ class PlanUsage {
   constructor(root = path.join(os.homedir(), '.claude'), cacheFile = null) {
     this.root = root;
     this.cacheFile = cacheFile;
-    this.value = null;   // { session, week, plan, at }
+    this.value = null;   // { session, week, models, plan, at }
     this.status = 'pending';
     this.busy = false;
     this.waitUntil = 0;
@@ -89,7 +98,7 @@ class PlanUsage {
       if (!cred || !cred.accessToken) { this.status = 'no-login'; return; }
       if (cred.expiresAt && cred.expiresAt < Date.now()) { this.status = 'token-expired'; return; }
       const j = await getJson(ENDPOINT, cred.accessToken);
-      this.value = { session: win(j.five_hour), week: win(j.seven_day), plan: cred.subscriptionType || null, at: Date.now() };
+      this.value = { session: win(j.five_hour), week: win(j.seven_day), models: models(j), plan: cred.subscriptionType || null, at: Date.now() };
       this.status = 'ok';
       this.backoff = 0;
       this.save();

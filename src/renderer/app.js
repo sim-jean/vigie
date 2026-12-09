@@ -275,6 +275,21 @@
       $('plan').classList.toggle('high', pct >= 80);
       $('plan').title = `Plan usage${p.plan ? ' (' + p.plan + ')' : ''}, checked ${p.at ? dur(now() - p.at) + ' ago' : ''}${p.status !== 'ok' ? '\n' + p.status : ''}`;
     }
+    // A model's own weekly limit: a thin line under the bar, no caption (the tooltip names it).
+    const lim = bar && state.prefs && state.prefs.modelLimits !== false ? p.models || [] : [];
+    const limSig = lim.map(m => m.name + ':' + Math.round(m.pct) + ':' + m.resetsAt).join('|');
+    if (limSig !== modelLimSig) {
+      modelLimSig = limSig;
+      const box = $('pModels');
+      box.innerHTML = '';
+      for (const m of lim) {
+        const row = el('div', 'pm' + (m.pct >= 80 ? ' high' : ''));
+        row.title = `${m.name}: ${Math.round(m.pct)}% of its weekly limit` + (m.resetsAt ? `, resets ${new Date(m.resetsAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : '');
+        const fill = el('i'); fill.style.width = Math.min(100, m.pct) + '%';
+        row.appendChild(fill);
+        box.appendChild(row);
+      }
+    }
     // With the session on the bar, the week goes on the pace line below it.
     setText($('pWeek'), bar && bar.label === 'Session' && p.week && !weekPace(p.week) ? `Week ${Math.round(p.week.pct)}% · ` : '');
 
@@ -306,6 +321,7 @@
   // Where the week stands against an even pace. The weekly window is the 7 days before its reset.
   // The projection (usage so far, extended linearly to the reset) is left out in the first
   // half-day, when it would swing too much; past 100% it becomes the time the limit is reached.
+  let modelLimSig = '';
   function weekPace(w) {
     if (!w || !w.resetsAt) return null;
     const WEEK = 7 * 864e5, start = w.resetsAt - WEEK, t = now();
@@ -427,6 +443,7 @@
   const PREFS = [
     { group: 'Plan' },
     { key: 'plan', label: 'Limit shown', hint: 'Auto shows the 5-hour session when the plan has one', choices: [['auto', 'Auto'], ['weekly', 'Weekly only']] },
+    { key: 'modelLimits', label: 'Model limits', hint: 'A thin line for a model with a weekly limit of its own, and its warnings' },
     { group: 'Window' },
     { key: 'onTop', label: 'Keep on top' },
     { key: 'startAtLogin', label: 'Start at login' },

@@ -28,6 +28,7 @@ if (process.platform === 'win32') app.setAppUserModelId('Vigie');
 // The settings the panel shows, and that `--set key=value` can give at launch.
 const OPTIONS = {
   plan: { values: ['auto', 'weekly'], def: 'auto' },   // weekly: only the weekly limit is shown and warned about
+  modelLimits: { def: true },   // the thin line of a model's own weekly limit, and its warnings
   onTop: { def: true },
   compact: { def: false },
   startAtLogin: { def: true },
@@ -176,7 +177,7 @@ function createWindow() {
 const source = DEMO ? new Demo() : new Collector();
 // Plan usage, its last values kept in the settings folder. Created once the app is ready.
 let plan = null;
-const demoPlan = () => ({ status: 'ok', plan: 'max', session: { pct: 38, resetsAt: Date.now() + 83 * 60e3 }, week: { pct: 19, resetsAt: Date.now() + 40 * 3600e3 } });
+const demoPlan = () => ({ status: 'ok', plan: 'max', session: { pct: 38, resetsAt: Date.now() + 83 * 60e3 }, week: { pct: 19, resetsAt: Date.now() + 40 * 3600e3 }, models: [{ name: 'Opus', pct: 31, resetsAt: Date.now() + 40 * 3600e3 }] });
 // Phone: summary over Tailscale and ntfy pushes, off unless remote.json enables it.
 let remote = null;
 let history = null;
@@ -187,7 +188,7 @@ function pump() {
   try { state = source.snapshot(); } catch (e) { state = { now: Date.now(), error: String(e && e.message || e), sessions: [], totals: { running: 0, busy: 0, live: 0 } }; }
   state.demo = DEMO;
   state.plan = DEMO ? demoPlan() : plan ? plan.snapshot() : { status: 'pending' };
-  state.prefs = { plan: settings.plan };
+  state.prefs = { plan: settings.plan, modelLimits: settings.modelLimits !== false };
   if (remote) remote.update(state);
   notifyFinished(state);
   const s = JSON.stringify(state);
@@ -271,15 +272,16 @@ function makeShortcuts(extra) {
 // ---------- plan limit warnings ----------
 // At 80% and 95% of the 5-hour session and of the week, once per window, and when a session
 // window resets after a warning (time to relaunch what the limit stopped). With plan=weekly,
-// the week only. planAlerts=false silences the desktop notifications, not the phone pushes.
+// the week only. The same for each model that has a weekly limit of its own. planAlerts=false silences the desktop notifications, not the phone pushes.
 function checkPlan() {
   const v = plan && plan.value;
   if (!v) return;
   settings.planAlert = settings.planAlert || {};
   const warn = (...a) => { if (settings.planAlerts !== false) toast(...a); };
-  const windows = settings.plan === 'weekly' ? [['week', 'Weekly']] : [['session', 'Session'], ['week', 'Weekly']];
-  for (const [key, label] of windows) {
-    const w = v[key];
+  const windows = (settings.plan === 'weekly' ? [['week', 'Weekly']] : [['session', 'Session'], ['week', 'Weekly']]).map(([key, label]) => [key, label, v[key]]);
+  // A model's own weekly limit, unless modelLimits is off (then neither desktop nor phone).
+  if (settings.modelLimits !== false) for (const m of v.models || []) windows.push(['model:' + m.name, m.name + ' weekly', m]);
+  for (const [key, label, w] of windows) {
     if (!w) continue;
     const prev = settings.planAlert[key] || { resetsAt: w.resetsAt, level: 0 };
     let cur = prev;
